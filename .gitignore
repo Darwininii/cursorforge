@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+release/
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.AppImage
+*.deb
+*.log
+.DS_Store
+.vscode/

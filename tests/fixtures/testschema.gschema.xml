@@ -1,0 +1,1 @@
+<schemalist><schema id="org.cinnamon.desktop.interface" path="/org/cinnamon/desktop/interface/"><key name="cursor-theme" type="s"><default>'Kenney-Retro'</default></key><key name="cursor-size" type="i"><default>24</default></key></schema></schemalist>

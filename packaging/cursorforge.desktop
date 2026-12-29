@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CursorForge
+Comment=Preview, edit and install Xcursor themes
+Comment[es]=Previsualiza, edita e instala temas de cursores
+Exec=cursorforge
+Icon=cursorforge
+Categories=Settings;DesktopSettings;
+Keywords=cursor;mouse;pointer;theme;puntero;ratón;
+Terminal=false
+StartupNotify=false
