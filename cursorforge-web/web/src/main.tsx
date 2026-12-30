@@ -20,7 +20,7 @@ import Editor from "./Editor";
 import "./style.css";
 
 const repo = "https://github.com/Darwininii/cursorforge";
-const release = repo + "/releases/tag/v3.0.0-beta.2";
+const release = repo + "/releases";
 function App() {
   const [state, sync] = useState<Status>(),
     [id, choose] = useState("Retro"),
@@ -35,6 +35,8 @@ function App() {
   const [msg, say] = useState(""),
     [busy, wait] = useState(false),
     [broken, fail] = useState("");
+  const [revision, refresh] = useState(0);
+  const [replace, overwrite] = useState(false);
   const [modal, show] = useState(""),
     [name, rename] = useState("");
   const ref = useRef<HTMLDialogElement>(null),
@@ -51,6 +53,25 @@ function App() {
     say(text);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => say(""), 6000);
+  }
+  function saveDialog() {
+    if (!t || !state) return;
+    const root = t.name
+      .replace(/ copia(?: \d+)?$/i, "")
+      .slice(0, 36)
+      .trimEnd();
+    let proposal = root + " copia",
+      num = 2;
+    while (
+      state.themes.some(
+        (other) => other.name.toLowerCase() === proposal.toLowerCase(),
+      )
+    )
+      proposal = root + " copia " + num++;
+    rename(proposal);
+    overwrite(t.kind !== "Kenney" || t.installed);
+    say("");
+    show("save");
   }
   function reset(k: string) {
     choose(k);
@@ -87,7 +108,7 @@ function App() {
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, revision]);
   useEffect(() => {
     if (modal) ref.current?.showModal();
     else ref.current?.close();
@@ -169,16 +190,24 @@ function App() {
         notify("Descarga solicitada. El archivo incluye el tema guardado.");
         return;
       }
-      const res = await load(op, { id, name, changes });
+      const res = await load(op, { id, name, changes, replace });
       sync(res);
-      if (res.chosen) reset(res.chosen);
-      if (op === "forget") reset("Retro");
+      if (res.chosen) {
+        if (res.chosen === id) refresh((v) => v + 1);
+        reset(res.chosen);
+      }
+      if (op === "forget") {
+        refresh((v) => v + 1);
+        reset("Retro");
+      }
       show("");
       if (op === "save")
         notify(
           res.chosen && transient(res.chosen)
             ? "Solo en esta pestaña. Descarga el tema antes de cerrar."
-            : "Guardado en este navegador. Descarga el tema para conservar una copia.",
+            : replace
+              ? "Tema reemplazado en este navegador."
+              : "Guardado en este navegador. Descarga el tema para conservar una copia.",
         );
       if (op === "forget") notify("Tema eliminado de este navegador.");
     } catch (e) {
@@ -301,10 +330,7 @@ function App() {
                 commit(delta);
               }}
               batch={(patch) => commit({ ...changes, ...patch })}
-              save={() => {
-                rename(t.name.slice(0, 40) + " copia");
-                show("save");
-              }}
+              save={saveDialog}
               dirty={dirty}
               size={size}
               notify={notify}
@@ -357,14 +383,8 @@ function App() {
                     />
                   </div>
                   {dirty ? (
-                    <button
-                      className="primary"
-                      onClick={() => {
-                        rename(t.name.slice(0, 40) + " copia");
-                        show("save");
-                      }}
-                    >
-                      <Save /> Guardar cambios
+                    <button className="primary" onClick={saveDialog}>
+                      <Save /> Guardar tema
                     </button>
                   ) : (
                     <button
@@ -413,7 +433,7 @@ function App() {
           }}
         >
           <div className="flex gap-3 items-center justify-between mb-5">
-            <h2>Guardar una copia</h2>
+            <h2>Guardar tema</h2>
             <button
               type="button"
               className="iconBtn"
@@ -424,24 +444,79 @@ function App() {
               <X />
             </button>
           </div>
-          <label>
-            Nombre del tema
-            <input
-              placeholder="Mi tema"
-              className="field"
-              required
-              maxLength={48}
-              value={name}
-              onChange={(e) => rename(e.target.value)}
-            />
-          </label>
-          <p className="text-muted text-sm my-4">
-            Se guardará una copia en este navegador. Descárgala para importarla
-            en CursorForge para Linux.
-          </p>
-          {msg && <p className="mb-4 text-orange-200">{msg}</p>}
-          <button disabled={busy} className="primary w-full">
-            {busy ? "Procesando…" : "Guardar copia"}
+          {modal === "save" && (t.kind !== "Kenney" || t.installed) && (
+            <div
+              className="saveModes"
+              role="group"
+              aria-label="Modo de guardado"
+            >
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={replace}
+                onClick={() => {
+                  overwrite(true);
+                  say("");
+                }}
+              >
+                Reemplazar
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={!replace}
+                onClick={() => {
+                  overwrite(false);
+                  say("");
+                }}
+              >
+                Guardar copia
+              </button>
+            </div>
+          )}
+          {modal === "save" && replace ? (
+            <div className="saveTarget">
+              <strong>{t.name}</strong>
+              <p>
+                {t.installed
+                  ? "Se actualizarán este tema y su instalación en Linux. Se conservará el nombre."
+                  : "Se actualizará el tema actual sin crear otra copia."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <label>
+                Nombre del tema
+                <input
+                  placeholder="Mi tema"
+                  className="field"
+                  required
+                  maxLength={48}
+                  value={name}
+                  disabled={busy}
+                  onChange={(e) => rename(e.target.value)}
+                />
+              </label>
+              <p className="text-muted text-sm my-4">
+                {modal === "save"
+                  ? "El original se conserva. Encontrarás el nuevo tema en Míos."
+                  : "El paquete debe incluir una carpeta cursors. Importarlo no cambia tu puntero."}
+              </p>
+            </>
+          )}
+          {msg && (
+            <p role="alert" className="mb-4 text-orange-200">
+              {msg}
+            </p>
+          )}
+          <button disabled={busy} className="primary w-full" type="submit">
+            {busy
+              ? "Procesando…"
+              : modal === "save"
+                ? replace
+                  ? "Confirmar reemplazo"
+                  : "Guardar copia"
+                : "Añadir a mi biblioteca"}
           </button>
         </form>
       </dialog>

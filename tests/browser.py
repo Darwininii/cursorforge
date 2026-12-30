@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as td:
             p.get_by_label("Reemplazar Blanco").fill("#efb455")
             p.get_by_label("Reemplazar Sombra").fill("#9b5221")
             p.get_by_label("Todo el tema").check()
-            click("Aplicar colores")
+            click("Aplicar a todos")
             p.wait_for_function(
                 "u=>document.querySelector('canvas').toDataURL()!==u", arg=original
             )
@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as td:
             option.click()
             assert p.locator(".frames button").count() == 8
             assert p.get_by_text("Restablecer", exact=True).is_enabled()
-            click("Guardar como tema")
+            click("Guardar tema")
             click("Guardar copia")
             p.wait_for_selector('h1:text("Guante copia")', timeout=45000)
             click("Espada")
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory() as td:
                 "u=>document.querySelector('canvas').toDataURL()!==u", arg=before_stroke
             )
             p.get_by_title("Duplicar").click()
-            click("Guardar como tema")
+            click("Guardar tema")
             click("Guardar copia")
             p.wait_for_selector('h1:text("Mano fina copia")')
             click("Instalar y usar")

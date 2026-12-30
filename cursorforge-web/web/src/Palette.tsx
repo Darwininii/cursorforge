@@ -170,6 +170,16 @@ export function PaintButton({
   );
 }
 
+// Keep the pending substitutions on the immutable sequence for undo/redo.
+type Mapping = Record<string, string>;
+const pending = new WeakMap<Frame[], Mapping>();
+function compose(before: Mapping, edits: Mapping) {
+  const next: Mapping = {};
+  for (const [key, v] of Object.entries(before)) next[key] = edits[v] || v;
+  for (const [key, v] of Object.entries(edits))
+    if (!(key in next)) next[key] = v;
+  return Object.fromEntries(Object.entries(next).filter(([k, v]) => k !== v));
+}
 export function Palette({
   frames,
   role,
@@ -197,19 +207,34 @@ export function Palette({
       alive = false;
     };
   }, [seq, role]);
+  const previous = pending.get(seq) || {};
+  const planned = compose(previous, edits);
+  const hasEdit = colors.some((k) => edits[k] && edits[k] !== k);
+  const carry = all && Object.keys(previous).length > 0;
   async function apply() {
     setWorking(true);
     try {
       const patch: Detail = {};
-      for (const [k, original] of Object.entries(
-        all ? frames : { [role]: seq },
-      )) {
-        const next = await recolor(original, edits);
-        if (next !== original) patch[k] = next;
+      const local = hasEdit ? await recolor(seq, edits) : seq;
+      if (local !== seq) patch[role] = local;
+      if (all) {
+        for (const [key, source] of Object.entries(frames)) {
+          if (key === role) continue;
+          const updated = await recolor(source, planned);
+          if (updated !== source) patch[key] = updated;
+        }
       }
-      const n = Object.keys(patch).length;
-      if (n) batch(patch);
-      else notify("No se encontraron colores coincidentes.");
+      if (!Object.keys(patch).length) {
+        notify("No hay más colores coincidentes en este tema.");
+        return;
+      }
+      if (!all) pending.set(local, planned);
+      else if (carry && local === seq) {
+        // New identity clears the pending operation, without mutating undo history.
+        patch[role] = seq.slice();
+        known.set(patch[role], await palette(seq));
+      }
+      batch(patch);
     } catch {
       notify("No se pudo aplicar la paleta. Los originales se conservaron.");
     } finally {
@@ -255,16 +280,18 @@ export function Palette({
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted">
           {all
-            ? "Sustituye tonos coincidentes en todos los cursores."
+            ? carry
+              ? "Extiende el cambio anterior al resto del tema."
+              : "Sustituye tonos coincidentes en todos los cursores."
             : "Afecta a todos los fotogramas de este cursor."}
         </p>
         <button
           className="outlineBtn shrink-0"
-          disabled={working || !colors.some((k) => edits[k] && edits[k] !== k)}
+          disabled={working || !(hasEdit || carry)}
           onClick={apply}
         >
           <Check />
-          {working ? "Aplicando…" : "Aplicar colores"}
+          {working ? "Aplicando…" : all ? "Aplicar a todos" : "Aplicar colores"}
         </button>
       </div>
       {working && <div className="fixed inset-0 z-50 cursor-progress" />}

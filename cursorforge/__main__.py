@@ -108,7 +108,12 @@ class Request(BaseHTTPRequestHandler):
                             "application/gzip",
                         )
                     elif op == "save":
-                        chosen = lib.modify(k, args["name"], args["changes"])
+                        chosen = lib.modify(
+                            k,
+                            args["name"],
+                            args["changes"],
+                            replace=args.get("replace") is True,
+                        )
                     elif op == "install":
                         lib.install(k)
                     elif op == "apply":

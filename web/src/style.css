@@ -894,3 +894,65 @@ dialog::backdrop {
     padding-inline: 8px;
   }
 }
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.fileRow span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.saveModes {
+  display: flex;
+  gap: 4px;
+  border-radius: 12px;
+  background: #101317;
+  padding: 4px;
+  margin-bottom: 18px;
+}
+.saveModes button {
+  flex: 1;
+  padding: 9px 0;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.saveModes button[aria-pressed="true"] {
+  background: #284438;
+  color: var(--mint);
+}
+.saveTarget strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.saveTarget p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 6px 0 20px;
+}
+@media (max-height: 820px) and (min-width: 1101px) {
+  .editor .editLayout > div:last-child {
+    gap: 10px;
+  }
+  .editor .timeline {
+    padding: 12px 15px;
+  }
+  .editor .editLayout .stage {
+    min-height: 135px;
+  }
+  .editor .frames {
+    margin-block: 8px;
+  }
+  .editor .drawing {
+    width: min(100%, 54vh, 460px);
+  }
+  .fileRow {
+    margin-top: 8px;
+  }
+}

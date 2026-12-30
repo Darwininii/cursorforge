@@ -7,6 +7,7 @@ import {
   Eraser,
   Crosshair,
   Upload,
+  ImagePlus,
   Trash2,
   Copy,
   ArrowLeft,
@@ -15,6 +16,7 @@ import {
   Save,
 } from "lucide-react";
 import { sheet, picture, type Detail, type Frame, roles } from "./api";
+import { imageFile, types } from "./imageFile";
 import { Stage } from "./Preview";
 import { RolePicker } from "./RolePicker";
 import { Palette, PaintButton } from "./Palette";
@@ -61,6 +63,7 @@ export default function Editor({
     frame = seq[i];
   const canvas = useRef<HTMLCanvasElement>(null),
     drag = useRef<number[] | null>(null),
+    replacement = useRef<HTMLInputElement>(null),
     input = useRef<HTMLInputElement>(null);
   const ready = useRef(false);
   useEffect(() => {
@@ -127,37 +130,31 @@ export default function Editor({
     change(list);
     select(i + delta);
   }
-  async function png(files: File[]) {
-    if (!files.length) return;
+  const [reading, setReading] = useState(false);
+  const current = useRef(seq);
+  current.current = seq;
+  useEffect(
+    () => () => {
+      current.current = [];
+    },
+    [],
+  );
+  async function readFiles(files: File[], replace = false) {
+    if (!files.length || reading) return;
+    if (!replace && seq.length + files.length > 32)
+      return notify("Máximo de 32 fotogramas por cursor.");
+    setReading(true);
     try {
-      if (files.length > 32) throw Error();
       const pics: Frame[] = [];
-      for (const file of files) {
-        const header = new DataView(await file.slice(0, 24).arrayBuffer());
-        if (
-          header.getUint32(0) !== 0x89504e47 ||
-          header.getUint32(16) > 2048 ||
-          header.getUint32(20) > 2048 ||
-          file.size > 4194304
-        )
-          throw Error();
-        const url = URL.createObjectURL(file);
-        try {
-          const im = await picture(url),
-            ctx = sheet(),
-            scale = 64 / Math.max(im.width, im.height);
-          ctx.imageSmoothingEnabled = scale < 1;
-          ctx.drawImage(im, 0, 0, im.width * scale, im.height * scale);
-          pics.push({ ...frame, url: ctx.canvas.toDataURL() });
-        } finally {
-          URL.revokeObjectURL(url);
-        }
-      }
-      add(pics);
-    } catch {
-      notify(
-        "Elige imágenes PNG válidas de hasta 2048 × 2048 y 4 MiB cada una.",
-      );
+      for (const file of files)
+        pics.push({ ...frame, url: await imageFile(file) });
+      if (current.current !== seq) return;
+      if (replace) patch({ url: pics[0].url });
+      else add(pics);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "No se pudo leer la imagen.");
+    } finally {
+      setReading(false);
     }
   }
   return (
@@ -192,7 +189,7 @@ export default function Editor({
           <RotateCcw /> Restablecer
         </button>
         <button className="primary ml-auto" onClick={save} disabled={!dirty}>
-          <Save /> Guardar como tema
+          <Save /> Guardar tema
         </button>
       </div>
       <div className="editLayout">
@@ -340,21 +337,47 @@ export default function Editor({
               </button>
               <button
                 className="outlineBtn ml-auto"
+                disabled={reading || seq.length >= 32}
                 onClick={() => input.current?.click()}
               >
-                <Upload /> Añadir PNG
+                <Upload /> Añadir
               </button>
               <input
                 type="file"
                 hidden
-                accept="image/png"
                 multiple
+                aria-label="Añadir imágenes"
+                accept={types}
                 ref={input}
                 onChange={(e) => {
-                  png(Array.from(e.target.files || []));
+                  readFiles(Array.from(e.target.files || []));
                   e.target.value = "";
                 }}
               />
+            </div>
+            <div className="fileRow">
+              <button
+                className="outlineBtn"
+                disabled={reading}
+                title={"Reemplazar solo el fotograma " + (i + 1)}
+                onClick={() => replacement.current?.click()}
+              >
+                <ImagePlus /> Reemplazar imagen
+              </button>
+              <input
+                type="file"
+                hidden
+                aria-label="Reemplazar imagen"
+                accept={types}
+                ref={replacement}
+                onChange={(e) => {
+                  readFiles(Array.from(e.target.files || []), true);
+                  e.target.value = "";
+                }}
+              />
+              <span>
+                {reading ? "Leyendo…" : "SVG, PNG, JPG o WebP · 4 MiB"}
+              </span>
             </div>
             <label className="flex items-center gap-3 mt-4 text-xs">
               Duración{" "}

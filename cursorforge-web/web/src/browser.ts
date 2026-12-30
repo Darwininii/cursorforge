@@ -23,7 +23,7 @@ const cache = new Map<string, Uint8Array<ArrayBuffer>>();
 const memoryOnly = new Set<string>();
 let db: IDBDatabase | undefined;
 
-const ready=open();
+const ready = open();
 async function open() {
   const r = await fetch("/pack.bin");
   if (!r.ok || !r.body) throw Error("No se pudo abrir el catálogo.");
@@ -113,30 +113,38 @@ export function transient(id: string) {
 }
 export async function load(
   op = "status",
-  opts: { id?: string; name?: string; changes?: Detail } = {},
+  opts: {
+    id?: string;
+    name?: string;
+    changes?: Detail;
+    replace?: boolean;
+  } = {},
 ): Promise<Status> {
   await ready;
   let chosen: string | null = null;
   const id = opts.id || "";
   if (op === "save") {
-    const name = opts.name?.trim();
+    const prev = store.get(id);
+    if (opts.replace && !prev) throw Error("Guarda una copia del original.");
+    const name = opts.replace ? prev?.name : opts.name?.trim();
     if (!name || name.length > 48 || !opts.changes)
       throw Error("Escribe un nombre de hasta 48 caracteres.");
     if (
-      [...store.values()].some(
+      !opts.replace &&
+      ([...store.values()].some(
         (p) => p.name.toLowerCase() === name.toLowerCase(),
       ) ||
-      Object.keys(data.themes).some(
-        (k) => (data.labels[k] || k).toLowerCase() === name.toLowerCase(),
-      )
+        Object.keys(data.themes).some(
+          (k) => (data.labels[k] || k).toLowerCase() === name.toLowerCase(),
+        ))
     )
       throw Error("Ese nombre ya existe. Elige otro.");
-    const prev = store.get(id);
-    chosen =
-      "p" +
-      Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) =>
-        v.toString(16).padStart(2, "0"),
-      ).join("");
+    chosen = opts.replace
+      ? id
+      : "p" +
+        Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join("");
     const p = {
       name,
       id: chosen,
@@ -155,7 +163,12 @@ export async function load(
     }
     try {
       await persist(chosen, p);
+      memoryOnly.delete(chosen);
     } catch {
+      if (opts.replace && !memoryOnly.has(chosen))
+        throw Error(
+          "No se pudo reemplazar el tema. El original se conserva. Comprueba el almacenamiento del navegador.",
+        );
       memoryOnly.add(chosen);
     }
     store.set(chosen, p);
@@ -197,7 +210,7 @@ export async function load(
     current: null,
     sizes: data.sizes,
     restore: false,
-    version: "Web · Beta 2",
+    version: "Web · Beta 3",
   };
 }
 export async function archive(t: Theme) {

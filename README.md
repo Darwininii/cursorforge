@@ -6,29 +6,29 @@
 
 ## Instalar en Linux Mint
 
-La versión 3.0.0-beta.2 requiere Python 3.10 o posterior, un navegador gráfico y una sesión de escritorio. Usa uno de estos dos paquetes. En ambos casos, abre el gestor con tu usuario habitual.
+La versión 3.0.0-beta.3 requiere Python 3.10 o posterior, un navegador gráfico y una sesión de escritorio. Usa uno de estos dos paquetes. En ambos casos, abre el gestor con tu usuario habitual.
 
 ### Debian, Ubuntu y Linux Mint
 
 Abre el archivo `.deb` con el instalador de paquetes y busca **CursorForge** en el menú de aplicaciones. También puedes ejecutar lo siguiente desde la carpeta de descarga.
 
 ```bash
-sudo apt install ./cursorforge_3.0.0-beta.2_all.deb
+sudo apt install ./cursorforge_3.0.0-beta.3_all.deb
 cursorforge
 ```
 
 ### AppImage para x86-64
 
 ```bash
-chmod +x CursorForge-3.0.0-beta.2-x86_64.AppImage
-./CursorForge-3.0.0-beta.2-x86_64.AppImage
+chmod +x CursorForge-3.0.0-beta.3-x86_64.AppImage
+./CursorForge-3.0.0-beta.3-x86_64.AppImage
 ```
 
 Si el sistema impide el montaje mediante FUSE, añade `--appimage-extract-and-run` al comando de apertura. Este formato también usa el Python 3 del sistema.
 
 El gestor abre una pestaña local. Si el navegador no se abre, añade `--sin-navegador` al comando y pega la dirección completa de la terminal en el navegador del mismo equipo. El botón de encendido en la esquina superior derecha cierra el servicio. Cerrar únicamente la pestaña lo deja abierto hasta cuatro horas de inactividad. Los temas instalados siguen disponibles.
 
-## Actualizar desde la beta 1
+## Actualizar desde una beta anterior
 
 Guarda tus cambios y cierra el servicio con el botón de encendido. Instala el nuevo DEB o ejecuta la nueva AppImage. Selecciona un tema incluido que ya tenías instalado y pulsa **Actualizar y usar**. Si el programa detecta modificaciones manuales en su carpeta, conserva los archivos y cancela la sustitución. Algunas aplicaciones necesitan reiniciarse para recargar las imágenes. Los temas importados o personalizados siguen siendo copias independientes.
 
@@ -46,11 +46,11 @@ Los paquetes incluidos son Retro, Guante, Mano, Mano fina, Espada, Arco, Clásic
 ![Editor con la paleta del guante y el selector de cursores](docs/editor.png)
 
 - Pulsa el lápiz de la tarjeta. El selector del editor muestra el icono a la izquierda del nombre y reproduce sus animaciones. El lienzo mide 64 × 64. Usa el lápiz, el borrador y el selector de color. La cruz naranja marca el píxel que hace clic.
-- En **Colores detectados**, selecciona uno o varios reemplazos. **Aplicar colores** modifica todos los fotogramas del cursor. Marca **Todo el tema** para sustituir los colores coincidentes en los demás estados visibles de ese paquete. Se detectan hasta tres tonos principales por estado. La detección de sombras es aproximada en diseños complejos.
+- En **Colores detectados**, selecciona uno o varios reemplazos. **Aplicar colores** modifica todos los fotogramas del cursor. Si ya lo aplicaste al cursor actual, marca **Todo el tema** y pulsa **Aplicar a todos** para sustituir los colores coincidentes en los demás estados de ese paquete. Se detectan hasta tres tonos principales por estado. La detección de sombras es aproximada en diseños complejos.
 - **Ctrl+Z** deshace una operación, incluso el cambio de paleta global. **Ctrl+Y** o **Ctrl+Mayús+Z** la rehace. El historial de la sesión conserva hasta 50 pasos. **Restablecer** recupera solo el cursor seleccionado tal como estaba al abrir ese tema, con sus fotogramas, tiempos y puntos de clic.
-- Duplica un fotograma, añade uno en blanco o incorpora imágenes con **Añadir PNG**. Si quieres reemplazar el fotograma original, quítalo después de añadir la nueva imagen.
-- Usa las flechas para reordenar los fotogramas. Ajusta la duración individual entre 20 y 5000 ms. El editor admite hasta 32 fotogramas por estado y 96 modificados por guardado. Las imágenes PNG pueden medir hasta 2048 × 2048 y pesar 4 MiB cada una.
-- **Guardar como tema** conserva el original y genera una copia en **Míos**. Los estados editados se regeneran en once tamaños. Exporta la copia con el botón junto al nombre del tema.
+- Selecciona una miniatura y pulsa **Reemplazar imagen**. Se conserva la posición en la animación, la duración y el punto de clic. Usa **Añadir** para incorporar más fotogramas. Se admiten SVG estáticos y autónomos, PNG, JPEG y WebP de hasta 4 MiB por archivo. El editor centra la imagen en 64 × 64 px conservando sus proporciones.
+- Usa las flechas para reordenar los fotogramas. Ajusta la duración individual entre 20 y 5000 ms. El editor admite hasta 32 fotogramas por estado y 96 modificados por guardado. Las imágenes de mapa de bits pueden medir hasta 2048 × 2048 px.
+- **Guardar tema** ofrece **Reemplazar** en los temas propios, importados o instalados por CursorForge. Revisa el nombre antes de confirmar. Si está instalado, se actualiza también en Linux. **Guardar copia** crea otra variante en **Míos**. Para un original sin instalar, empieza con una copia. Las copias anteriores se conservan. Los estados editados se regeneran en once tamaños.
 
 ## Intercambiar temas
 

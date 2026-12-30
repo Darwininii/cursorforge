@@ -49,6 +49,8 @@ function App() {
     [busy, wait] = useState(false),
     [closed, close] = useState(false),
     [broken, fail] = useState("");
+  const [revision, refresh] = useState(0);
+  const [replace, overwrite] = useState(false);
   const [modal, show] = useState(""),
     [file, pick] = useState<File>(),
     [name, rename] = useState("");
@@ -66,6 +68,25 @@ function App() {
     say(text);
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => say(""), 6000);
+  }
+  function saveDialog() {
+    if (!t || !state) return;
+    const root = t.name
+      .replace(/ copia(?: \d+)?$/i, "")
+      .slice(0, 36)
+      .trimEnd();
+    let proposal = root + " copia",
+      num = 2;
+    while (
+      state.themes.some(
+        (other) => other.name.toLowerCase() === proposal.toLowerCase(),
+      )
+    )
+      proposal = root + " copia " + num++;
+    rename(proposal);
+    overwrite(t.kind !== "Kenney" || t.installed);
+    say("");
+    show("save");
   }
   function reset(k: string) {
     choose(k);
@@ -102,7 +123,7 @@ function App() {
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, revision]);
   useEffect(() => {
     if (modal) ref.current?.showModal();
     else ref.current?.close();
@@ -201,7 +222,7 @@ function App() {
         return;
       }
       const extra =
-        op === "save" ? { changes: await encode(changes), name } : {};
+        op === "save" ? { changes: await encode(changes), name, replace } : {};
       const res =
         op === "import"
           ? await upload(file!, name)
@@ -216,8 +237,14 @@ function App() {
         return;
       }
       sync(res);
-      if (res.chosen) reset(res.chosen);
-      if (op === "forget") reset("Retro");
+      if (res.chosen) {
+        if (res.chosen === id) refresh((v) => v + 1);
+        reset(res.chosen);
+      }
+      if (op === "forget") {
+        refresh((v) => v + 1);
+        reset("Retro");
+      }
       show("");
       pick(undefined);
       const messages: Record<string, string> = {
@@ -225,7 +252,11 @@ function App() {
         apply:
           "Tema aplicado. Vuelve a abrir las aplicaciones que sigan usando el anterior.",
         restore: "Tema y tamaño anteriores restaurados.",
-        save: "Copia guardada en tu biblioteca.",
+        save: replace
+          ? t.installed
+            ? "Tema e instalación actualizados. Vuelve a abrir las aplicaciones que usen el anterior."
+            : "Tema reemplazado en tu biblioteca."
+          : "Copia guardada en tu biblioteca.",
         import: "Paquete añadido. Puedes probarlo antes de instalarlo.",
         uninstall: "Tema desinstalado del escritorio.",
         forget: "Tema eliminado de la biblioteca.",
@@ -392,10 +423,7 @@ function App() {
                 commit(delta);
               }}
               batch={(patch) => commit({ ...changes, ...patch })}
-              save={() => {
-                rename(t.name.slice(0, 40) + " copia");
-                show("save");
-              }}
+              save={saveDialog}
               dirty={dirty}
               size={size}
               notify={notify}
@@ -467,14 +495,8 @@ function App() {
                     />
                   </div>
                   {dirty ? (
-                    <button
-                      className="primary"
-                      onClick={() => {
-                        rename(t.name.slice(0, 40) + " copia");
-                        show("save");
-                      }}
-                    >
-                      <Save /> Guardar cambios
+                    <button className="primary" onClick={saveDialog}>
+                      <Save /> Guardar tema
                     </button>
                   ) : manual ? (
                     <>
@@ -554,7 +576,7 @@ function App() {
           }}
         >
           <div className="flex gap-3 items-center justify-between mb-5">
-            <h2>{modal === "save" ? "Guardar una copia" : "Importar tema"}</h2>
+            <h2>{modal === "save" ? "Guardar tema" : "Importar tema"}</h2>
             <button
               type="button"
               className="iconBtn"
@@ -584,28 +606,78 @@ function App() {
               />
             </label>
           )}
-          <label>
-            Nombre del tema
-            <input
-              placeholder="Mi tema"
-              className="field"
-              required
-              maxLength={48}
-              value={name}
-              onChange={(e) => rename(e.target.value)}
-            />
-          </label>
-          <p className="text-muted text-sm my-4">
-            {modal === "save"
-              ? "Se conservará el original. Podrás instalar o exportar la copia desde tu biblioteca."
-              : "El paquete debe incluir una carpeta cursors. Importarlo no cambia tu puntero."}
-          </p>
-          {msg && <p className="mb-4 text-orange-200">{msg}</p>}
-          <button disabled={busy} className="primary w-full">
+          {modal === "save" && (t.kind !== "Kenney" || t.installed) && (
+            <div
+              className="saveModes"
+              role="group"
+              aria-label="Modo de guardado"
+            >
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={replace}
+                onClick={() => {
+                  overwrite(true);
+                  say("");
+                }}
+              >
+                Reemplazar
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={!replace}
+                onClick={() => {
+                  overwrite(false);
+                  say("");
+                }}
+              >
+                Guardar copia
+              </button>
+            </div>
+          )}
+          {modal === "save" && replace ? (
+            <div className="saveTarget">
+              <strong>{t.name}</strong>
+              <p>
+                {t.installed
+                  ? "Se actualizarán este tema y su instalación en Linux. Se conservará el nombre."
+                  : "Se actualizará el tema actual sin crear otra copia."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <label>
+                Nombre del tema
+                <input
+                  placeholder="Mi tema"
+                  className="field"
+                  required
+                  maxLength={48}
+                  value={name}
+                  disabled={busy}
+                  onChange={(e) => rename(e.target.value)}
+                />
+              </label>
+              <p className="text-muted text-sm my-4">
+                {modal === "save"
+                  ? "El original se conserva. Encontrarás el nuevo tema en Míos."
+                  : "El paquete debe incluir una carpeta cursors. Importarlo no cambia tu puntero."}
+              </p>
+            </>
+          )}
+          {msg && (
+            <p role="alert" className="mb-4 text-orange-200">
+              {msg}
+            </p>
+          )}
+          <button disabled={busy} className="primary w-full" type="submit">
             {busy
               ? "Procesando…"
               : modal === "save"
-                ? "Guardar copia"
+                ? replace
+                  ? "Confirmar reemplazo"
+                  : "Guardar copia"
                 : "Añadir a mi biblioteca"}
           </button>
         </form>

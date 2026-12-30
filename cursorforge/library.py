@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import contextmanager
 import functools
 import hashlib
 import json
@@ -55,6 +56,28 @@ def write_json(path, obj):
     os.replace(f.name, path)
 
 
+@contextmanager
+def publish_directory(staged, dest):
+    """Publish within one filesystem. Keep the old directory until both writes succeed."""
+    backup = dest.with_name("." + dest.name + "-" + secrets.token_hex(8))
+    existed = os.path.lexists(dest)
+    if existed:
+        dest.rename(backup)
+    try:
+        staged.rename(dest)
+        try:
+            yield
+        except BaseException:
+            dest.rename(staged)
+            raise
+    except BaseException:
+        if existed:
+            backup.rename(dest)
+        raise
+    if existed:
+        shutil.rmtree(backup, ignore_errors=True)
+
+
 class Library:
     def __init__(self, home=None):
         self.home = home or Path.home()
@@ -69,10 +92,15 @@ class Library:
             raise ValueError("Identificador de paquete inválido.")
         return self.themes / key
 
-    def theme(self, key):
+    def location(self, key):
         if key in CAT:
+            return self.themes / ("custom-" + key)
+        return self.entry(key)
+
+    def theme(self, key):
+        if key in CAT and not self.location(key).exists():
             return {k: read_asset(v) for k, v in CAT[key].items()}
-        return archives.read_theme((self.entry(key) / "theme.tar.gz").read_bytes())
+        return archives.read_theme((self.location(key) / "theme.tar.gz").read_bytes())
 
     def destination(self, key):
         if key not in CAT:
@@ -90,7 +118,7 @@ class Library:
         )
 
     def outdated(self, key):
-        if key not in CAT or not self.installed(key):
+        if key not in CAT or self.location(key).exists() or not self.installed(key):
             return False
         cursors = self.destination(key) / "cursors"
         marker = cursors / "warning"
@@ -105,9 +133,23 @@ class Library:
         current = self.desktop.read()
         packages = []
         for key in CAT:
-            icon = codec.samples(read_asset(CAT[key]["default"]), 32, True)[0]
+            custom = self.location(key).exists()
+            icon = codec.samples(
+                (
+                    self.theme(key)["default"]
+                    if custom
+                    else read_asset(CAT[key]["default"])
+                ),
+                32,
+                True,
+            )[0]
             packages.append(
-                dict(id=key, name=LABELS.get(key, key), kind="Kenney", icon=icon)
+                dict(
+                    id=key,
+                    name=LABELS.get(key, key),
+                    kind="Personal" if custom else "Kenney",
+                    icon=icon,
+                )
             )
         for path in sorted(self.themes.glob("p*/info.json"), reverse=True):
             if path.parent.is_symlink() or path.is_symlink():
@@ -185,7 +227,52 @@ class Library:
             folder.rename(self.entry(key))
         return key
 
-    def modify(self, key, name, changes):
+    def _replace(self, key, items):
+        dest = self.location(key)
+        installed = self.installed(key)
+        if os.path.lexists(self.destination(key)) and not installed:
+            raise ValueError("La carpeta instalada no pertenece a CursorForge.")
+        if installed:
+            self._verify(key)
+        if os.path.lexists(dest):
+            names = {"info.json", "theme.tar.gz"}
+            if (
+                dest.is_symlink()
+                or not dest.is_dir()
+                or {p.name for p in dest.iterdir()} != names
+                or any(p.is_symlink() or not p.is_file() for p in dest.iterdir())
+            ):
+                raise ValueError(
+                    "La carpeta del tema contiene cambios externos. Se conservó."
+                )
+            meta = json.loads((dest / "info.json").read_text())
+        elif key in CAT and installed:
+            meta = {"name": LABELS.get(key, key), "kind": "Personal"}
+        else:
+            raise ValueError("Guarda una copia del tema original.")
+        blob = archives.export(system_name(key), items)
+        checked = archives.read_theme(blob)
+        meta["icon"] = codec.samples(checked["default"], 32, True)[0]
+        self.themes.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=self.themes) as tmp:
+            staged = Path(tmp) / "library"
+            staged.mkdir()
+            (staged / "theme.tar.gz").write_bytes(blob)
+            write_json(staged / "info.json", meta)
+            if installed:
+                with tempfile.TemporaryDirectory(dir=self.icons) as local:
+                    new = Path(local) / "desktop"
+                    self._write_install(new, key, checked)
+                    with publish_directory(staged, dest), publish_directory(
+                        new, self.destination(key)
+                    ):
+                        self._verify(key)
+            else:
+                with publish_directory(staged, dest):
+                    pass
+        return key
+
+    def modify(self, key, name, changes, replace=False):
         if (
             not isinstance(changes, dict)
             or not changes
@@ -199,6 +286,8 @@ class Library:
             cursor = codec.compile_frames(seq)
             for k in ALIASES[role]:
                 items[k] = cursor
+        if replace is True:
+            return self._replace(key, items)
         return self.save(name, items, "Personal")
 
     def install(self, key):
@@ -214,23 +303,18 @@ class Library:
         self.icons.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=self.icons) as tmp:
             folder = Path(tmp) / "new"
-            (folder / "cursors").mkdir(parents=True)
-            for rel, value in archives.files(system_name(key), items):
-                if isinstance(value, str):
-                    (folder / rel).symlink_to(value)
-                else:
-                    (folder / rel).write_bytes(value)
-            (folder / MARK).write_bytes(b"CursorForge 3")
-            if upgrading:
-                previous = Path(tmp) / "previous"
-                dest.rename(previous)
-                try:
-                    folder.rename(dest)
-                except BaseException:
-                    previous.rename(dest)
-                    raise
+            self._write_install(folder, key, items)
+            with publish_directory(folder, dest):
+                pass
+
+    def _write_install(self, folder, key, items):
+        (folder / "cursors").mkdir(parents=True)
+        for rel, value in archives.files(system_name(key), items):
+            if isinstance(value, str):
+                (folder / rel).symlink_to(value)
             else:
-                folder.rename(dest)
+                (folder / rel).write_bytes(value)
+        (folder / MARK).write_bytes(b"CursorForge 3")
 
     def apply(self, key, size):
         if type(size) != int or size not in codec.SIZES:
@@ -285,7 +369,7 @@ class Library:
                         raise ValueError(error)
 
     def forget(self, key):
-        d = self.entry(key)
+        d = self.location(key)
         if (
             d.is_symlink()
             or os.path.lexists(self.destination(key))
