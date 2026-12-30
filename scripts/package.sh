@@ -32,7 +32,7 @@ Version: $debian_version
 Section: x11
 Priority: optional
 Architecture: all
-Maintainer: CursorForge contributors <cursorforge@example.invalid>
+Maintainer: Darwin Niño <darwnino@outlook.com>
 Depends: python3 (>= 3.10), xdg-utils
 Recommends: libglib2.0-bin
 Suggests: xfconf
